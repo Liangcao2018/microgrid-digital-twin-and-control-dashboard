@@ -1,0 +1,153 @@
+// ============================================================================
+// PRISMA SCHEMA - Microgrid Digital Twin (PostgreSQL)
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum SimulationSourceMode {
+  SIMULATION
+  EXTERNAL
+  HYBRID
+}
+
+enum RunStatus {
+  RUNNING
+  STOPPED
+  RESET
+}
+
+enum ControllerKind {
+  PID
+  ADAPTIVE
+  MPC
+  RL
+  DROOP
+  FUZZY
+  HYSTERESIS
+}
+
+enum OptimizationGoal {
+  BALANCE
+  ECONOMIC
+  CARBON
+  PEAK
+  SELF
+}
+
+enum HttpMethod {
+  GET
+}
+
+enum ConnectionState {
+  IDLE
+  CONNECTING
+  CONNECTED
+  ERROR
+}
+
+model TelemetryPoint {
+  id               String               @id @default(cuid())
+  createdAt        DateTime             @default(now())
+  timestamp        DateTime
+  sourceMode       SimulationSourceMode @default(SIMULATION)
+  runId            String?
+  run              SimulationRun?       @relation(fields: [runId], references: [id], onDelete: SetNull)
+  snapshot         Json
+  pv1Power         Float
+  pv2Power         Float
+  windPower        Float
+  dieselPower      Float
+  bessPower        Float
+  bessSoc          Float
+  gridPower        Float
+  buildingLoad     Float
+  ccgLoad          Float
+  evLoad           Float
+  totalGeneration  Float
+  totalLoad        Float
+  renewablePercent Float
+  selfSufficiency  Float
+  operatingCost    Float
+  carbonEmissions  Float
+
+  @@index([timestamp(sort: Desc)])
+  @@index([runId, timestamp(sort: Desc)])
+}
+
+model SimulationRun {
+  id         String               @id @default(cuid())
+  startedAt  DateTime             @default(now())
+  endedAt    DateTime?
+  sourceMode SimulationSourceMode @default(SIMULATION)
+  status     RunStatus            @default(RUNNING)
+  notes      String?
+  telemetry  TelemetryPoint[]
+
+  @@index([startedAt(sort: Desc)])
+}
+
+model ControlProfile {
+  id         String           @id @default(cuid())
+  name       String
+  controller ControllerKind
+  goal       OptimizationGoal
+  active     Boolean          @default(false)
+  params     Json
+  isDefault  Boolean          @default(false)
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  @@index([isDefault])
+}
+
+model TopologyLayout {
+  id        String   @id @default(cuid())
+  name      String
+  buses     Json
+  lines     Json
+  viewport  Json?
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isDefault])
+}
+
+model DataSource {
+  id                String               @id @default(cuid())
+  name              String
+  mode              SimulationSourceMode @default(SIMULATION)
+  enabled           Boolean              @default(true)
+  endpoint          String?
+  method            HttpMethod           @default(GET)
+  pollingIntervalMs Int                  @default(5000)
+  fieldMap          Json
+  headers           Json?
+  connectionState   ConnectionState      @default(IDLE)
+  lastSyncAt        DateTime?
+  lastError         String?
+  lastLatencyMs     Int?
+  isDefault         Boolean              @default(false)
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  @@index([isDefault])
+}
+
+model SystemConfig {
+  id        String   @id @default(cuid())
+  name      String
+  config    Json
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isDefault])
+}

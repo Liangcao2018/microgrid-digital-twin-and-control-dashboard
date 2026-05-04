@@ -1,0 +1,23 @@
+{
+  "name": "microgrid-digital-twin",
+  "version": "1.0.0",
+  "description": "NRC Microgrid Digital Twin and Control System",
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "backend",
+    "shared"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run watch:shared\" \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "watch:shared": "npm run watch --workspace=shared",
+    "dev:backend": "npm run dev --workspace=backend",
+    "dev:frontend": "npm run dev --workspace=frontend",
+    "build": "npm run build --workspace=shared && npm run build --workspace=backend && npm run build --workspace=frontend",
+    "db:migrate": "npm run db:migrate --workspace=backend",
+    "db:seed": "npm run db:seed --workspace=backend"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
