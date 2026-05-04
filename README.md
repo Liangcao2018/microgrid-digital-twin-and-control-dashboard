@@ -1,97 +1,94 @@
+**English** | [中文](README.zh-CN.md)
+
 # Microgrid Digital Twin
 
-微电网数字孪生与控制平台，基于 `React + Express + Socket.IO + Prisma + PostgreSQL` 的前后端分离实现。项目支持两类数据源：
+A microgrid digital twin and control platform built on a `React + Express + Socket.IO + Prisma + PostgreSQL` stack with a clean frontend/backend split. Two data sources are supported:
 
-- 内置仿真源：后端驱动 PV、风机、BESS、柴油机、负载和控制器闭环仿真
-- 外部 HTTP JSON 源：通过轮询外部接口接入真实点位，并映射到统一状态模型
+- **Built-in simulation** — the backend drives a closed-loop simulation of PV arrays, a wind turbine, a BESS, a diesel generator, loads, and the controller.
+- **External HTTP JSON** — poll a real-world endpoint and map its readings into the unified state model.
 
-## 架构
+## Architecture
 
 ```text
 microgrid-digital-twin/
-├── frontend/   React 19 + Vite + Recharts 可视化前端
-├── backend/    Express + Socket.IO + Prisma API / 实时流 / 持久化
-├── shared/     共享类型、设备模型、控制器、微电网引擎
+├── frontend/   React 19 + Vite + Recharts visualization
+├── backend/    Express + Socket.IO + Prisma — REST API, real-time stream, persistence
+├── shared/     Shared types, device models, controllers, microgrid engine
 └── package.json
 ```
 
-## 当前能力
+## Capabilities
 
-- 多设备建模：`PV`、`Wind`、`BESS`、`Diesel`、`Grid`、建筑/CCG/EV 负载
-- 多控制策略：`PID`、`Adaptive PID`、`MPC`、`RL`、`Droop`、`Fuzzy`、`Hysteresis`
-- 实时总览：发电、负载、电网交换、SOC、可再生占比、成本、碳排
-- 拓扑可视化：SVG 拓扑图，支持节点拖拽和布局保存
-- 历史趋势：功率、SOC、成本、碳排的实时/历史图表
-- 数据持久化：Telemetry、Run、控制配置、拓扑布局、数据源配置写入 Postgres
-- 外部接入：支持标准 JSON 契约，也支持通过 `fieldMap` 映射任意 HTTP JSON 结构
+- **Device modeling**: `PV`, `Wind`, `BESS`, `Diesel`, `Grid`, plus building / CCG / EV loads
+- **Control strategies**: `PID`, `Adaptive PID`, `MPC`, `RL`, `Droop`, `Fuzzy`, `Hysteresis`
+- **Live overview**: generation, load, grid exchange, SOC, renewable share, cost, and carbon
+- **Topology canvas**: SVG topology with draggable buses and persisted layouts
+- **Trends**: realtime + historical charts for power, SOC, cost, and carbon (the realtime chart overlays per-source dashed lines for PV / Wind / Diesel)
+- **Persistence**: telemetry, runs, controller profiles, topology layouts, and data-source configs all written to Postgres
+- **External ingestion**: accepts a standard JSON shape, or remap arbitrary HTTP JSON via `DataSource.fieldMap`
+- **Guided demo**: the **Run demo** button on the masthead walks a ~105-second tour — cloud roll-in, controller showdown (20 s per algorithm), and goal sweep. The banner embeds a live ticker (irradiance / PV / Wind / Diesel / Algorithm / Goal), and the diagnostics title pulses each time the algorithm switches.
 
-## 快速开始
+## Quick start
 
-### 前置要求
+See [HOW_TO_RUN.md](HOW_TO_RUN.md) for the full step-by-step guide.
+
+### Prerequisites
 
 - Node.js 18+
 - PostgreSQL 14+
 - npm
 
-### 1. 安装依赖
+### 1. Install dependencies
 
 ```bash
 npm install
 ```
 
-### 2. 配置后端环境变量
+### 2. Configure backend env
 
 ```bash
 cp backend/.env.example backend/.env
 ```
 
-默认示例：
+Edit `DATABASE_URL` to match your local Postgres user. macOS Homebrew installs typically have no `postgres` role — use your system user instead:
 
 ```env
-DATABASE_URL="postgresql://postgres:postgres@localhost:5432/microgrid_digital_twin?schema=public"
+DATABASE_URL="postgresql://$(whoami)@localhost:5432/microgrid_digital_twin?schema=public"
 PORT=3001
-FRONTEND_URL="http://localhost:5173"
+FRONTEND_URL="http://localhost:4173"
 ```
 
-### 3. 初始化数据库
-
-第一次建库建议直接在 `backend` 下执行迁移命名：
+### 3. Initialize the database
 
 ```bash
+createdb microgrid_digital_twin
 cd backend
 npx prisma migrate dev --name init
 npm run db:seed
 cd ..
 ```
 
-如果你后续只想继续更新 schema，也可以在项目根目录使用：
-
-```bash
-npm run db:migrate
-npm run db:seed
-```
-
-### 4. 启动开发环境
+### 4. Start the dev environment
 
 ```bash
 npm run dev
 ```
 
-默认地址：
+Default URLs:
 
-- 前端：`http://localhost:5173`
-- 后端：`http://localhost:3001`
-- 健康检查：`http://localhost:3001/health`
+- Frontend: `http://127.0.0.1:4173` (Vite `strictPort`)
+- Backend:  `http://127.0.0.1:3001`
+- Snapshot: `http://127.0.0.1:3001/api/system/snapshot`
 
-### 5. 生产构建
+### 5. Production build
 
 ```bash
 npm run build
 ```
 
-## 数据模型
+## Data model
 
-Postgres 中当前包含这些核心表：
+Core Postgres tables:
 
 - `TelemetryPoint`
 - `SimulationRun`
@@ -102,20 +99,20 @@ Postgres 中当前包含这些核心表：
 
 ## REST API
 
-### 系统与历史
+### System and history
 
 - `GET /api/system/snapshot`
 - `GET /api/system/history?limit=160`
 - `GET /api/system/runs?limit=8`
 - `GET /api/system/export.csv?limit=720`
 
-### 仿真控制
+### Simulation control
 
 - `POST /api/simulation/start`
 - `POST /api/simulation/stop`
 - `POST /api/simulation/reset`
 
-### 运行参数
+### Runtime parameters
 
 - `PATCH /api/control/weather`
 - `PATCH /api/control/settings`
@@ -124,16 +121,16 @@ Postgres 中当前包含这些核心表：
 - `PATCH /api/control/bess`
 - `PATCH /api/control/controller`
 
-### 配置持久化
+### Configuration persistence
 
 - `GET /api/topology`
 - `PUT /api/topology`
 - `GET /api/data-source`
 - `PUT /api/data-source`
 
-## WebSocket 事件
+## WebSocket events
 
-### 客户端 -> 服务端
+### Client → server
 
 - `simulation:start`
 - `simulation:stop`
@@ -144,15 +141,15 @@ Postgres 中当前包含这些核心表：
 - `control:setLoad`
 - `control:setController`
 
-### 服务端 -> 客户端
+### Server → client
 
 - `simulation:state`
 - `data:history`
 - `simulation:alert`
 
-## 外部 HTTP JSON 接入
+## External HTTP JSON ingestion
 
-后端优先接受下面这类标准结构：
+The backend accepts this canonical shape first:
 
 ```json
 {
@@ -184,37 +181,47 @@ Postgres 中当前包含这些核心表：
 }
 ```
 
-如果外部接口不是这个结构，可以在 `DataSource.fieldMap` 里映射字段路径，例如：
+If the upstream API has a different layout, remap field paths inside `DataSource.fieldMap`, e.g.:
 
-- `weather.irradiance -> payload.site.weather.solar`
-- `loads.buildingLoad -> payload.meters.building_kw`
-- `devices.bessSoc -> payload.storage.soc`
+- `weather.irradiance → payload.site.weather.solar`
+- `loads.buildingLoad → payload.meters.building_kw`
+- `devices.bessSoc → payload.storage.soc`
 
-## 前端说明
+## Frontend layout
 
-前端页面分为 3 个主要区域：
+The page is split into three columns:
 
-- 左侧：仿真启停、天气/负载、DER/BESS 控制
-- 中间：关键指标、拓扑图、实时趋势图
-- 右侧：控制器参数、数据源配置、最近运行记录
+- **Left** — Run control (start/stop/reset/CSV), Inputs (weather and load sliders), Controller (algorithm / goal / params; changes are a draft until **Save controller profile**)
+- **Center** — Assets (DER toggles, BESS mode), Realtime (generation/load/grid/SOC + dashed PV / Wind / Diesel lines), Operations (cost & carbon area chart)
+- **Right** — Topology (drag buses, **Save layout** persists), Ingestion (data-source config), Persistence (recent runs)
 
-如需对接单独部署的后端，可在前端 `.env` 中配置：
+To point the frontend at a remote backend, set in `frontend/.env`:
 
 ```env
 VITE_API_BASE=http://localhost:3001
 VITE_SOCKET_URL=http://localhost:3001
 ```
 
-## 验证状态
+## Cost and carbon formulas
 
-当前已验证：
+- **Cost ($/h)** = `max(grid_import, 0) × tiered_price` + `diesel × 0.23` + `|bess| × 0.035`
+  - Tier: load ≥ 165 kW → $0.24/kWh, ≥ 120 kW → $0.18/kWh, else $0.11/kWh
+  - Reverse export to the grid is clipped to zero — no negative cost is credited
+- **Carbon (kg/h)** = `max(grid_import, 0) × grid_carbon` + `diesel × 0.78`
+  - `grid_carbon` = 0.37 kg/kWh in simulation mode, 0.42 kg/kWh in external mode
+  - PV / Wind / BESS contribute zero carbon
 
-- `npm run build --workspace=shared`
-- `npm run build --workspace=backend`
-- `npm run build --workspace=frontend`
-- `npm run build`
+## Verified builds
 
-## 注意事项
+```bash
+npm run build --workspace=shared
+npm run build --workspace=backend
+npm run build --workspace=frontend
+npm run build
+```
 
-- 仓库里如果存在旧的 `backend/prisma/dev.db`，那是历史 SQLite 遗留文件；当前实现以 Postgres schema 为准。
-- `frontend` 产物目前有一个较大的打包 chunk 警告，但不影响功能和构建成功。
+## Notes
+
+- Any leftover `backend/prisma/dev.db` is a historical SQLite artifact; the current implementation uses the Postgres schema only.
+- The frontend bundle currently emits a chunk-size warning above 500 kB. It is non-fatal and does not affect the build.
+- `backend/src/services/simulation.ts` writes named domain types to Prisma JSON columns through an `asJson` helper that casts to `Prisma.InputJsonValue` — this works around Prisma's strict requirement for an index signature on JSON-input objects.
