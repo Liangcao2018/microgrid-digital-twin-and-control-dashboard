@@ -7,12 +7,19 @@ import {
   DataSource,
   HttpMethod,
   OptimizationGoal,
+  Prisma,
   PrismaClient,
   RunStatus,
   SimulationSourceMode,
   TelemetryPoint as PrismaTelemetryPoint,
   TopologyLayout,
 } from '@prisma/client';
+
+// Prisma's `InputJsonValue` requires an index signature; named domain types
+// don't satisfy it. This shim casts a typed value through `unknown` so we can
+// hand domain objects to JSON columns without polluting the call sites.
+const asJson = <T>(value: T): Prisma.InputJsonValue =>
+  value as unknown as Prisma.InputJsonValue;
 import { z } from 'zod';
 import {
   DEFAULT_CONTROLLER_PARAMS,
@@ -301,9 +308,9 @@ export class SimulationService extends EventEmitter {
       await this.prisma.topologyLayout.create({
         data: {
           name: 'Default NRC Layout',
-          buses: snapshot.topology.buses,
-          lines: snapshot.topology.lines,
-          viewport: snapshot.topology.viewport,
+          buses: asJson(snapshot.topology.buses),
+          lines: asJson(snapshot.topology.lines),
+          viewport: asJson(snapshot.topology.viewport),
           isDefault: true,
         },
       });
@@ -320,7 +327,7 @@ export class SimulationService extends EventEmitter {
           endpoint: source.endpoint,
           method: HttpMethod.GET,
           pollingIntervalMs: source.pollingIntervalMs,
-          fieldMap: source.fieldMap,
+          fieldMap: asJson(source.fieldMap),
           headers: source.headers ?? undefined,
           connectionState: ConnectionState.IDLE,
           isDefault: true,
@@ -336,7 +343,7 @@ export class SimulationService extends EventEmitter {
           controller: controllerKindMap[snapshot.controller.type],
           goal: goalEnumMap[snapshot.controller.goal],
           active: snapshot.controller.active,
-          params: snapshot.controller.params,
+          params: asJson(snapshot.controller.params),
           isDefault: true,
         },
       });
@@ -347,7 +354,7 @@ export class SimulationService extends EventEmitter {
       await this.prisma.systemConfig.create({
         data: {
           name: 'Default Runtime Config',
-          config: {
+          config: asJson({
             settings: snapshot.settings,
             weather: snapshot.weather,
             loads: {
@@ -355,7 +362,7 @@ export class SimulationService extends EventEmitter {
               ccgLoad: snapshot.devices.ccgLoad.powerKw,
               evLoad: snapshot.devices.evLoad.powerKw,
             },
-          },
+          }),
           isDefault: true,
         },
       });
@@ -645,7 +652,7 @@ export class SimulationService extends EventEmitter {
         timestamp: new Date(snapshot.timestamp),
         sourceMode: sourceEnumMap[snapshot.sourceMode],
         runId: this.currentRunId,
-        snapshot: snapshot,
+        snapshot: asJson(snapshot),
         pv1Power: snapshot.devices.pv1.powerKw,
         pv2Power: snapshot.devices.pv2.powerKw,
         windPower: snapshot.devices.wind.powerKw,
@@ -678,12 +685,12 @@ export class SimulationService extends EventEmitter {
 
   private async saveDefaultControl(controller: ControllerState): Promise<void> {
     const record = await this.prisma.controlProfile.findFirst({ where: { isDefault: true } });
-    const payload = {
+    const payload: Prisma.ControlProfileCreateInput = {
       name: 'Default Balance Controller',
       controller: controllerKindMap[controller.type],
       goal: goalEnumMap[controller.goal],
       active: controller.active,
-      params: controller.params,
+      params: asJson(controller.params),
       isDefault: true,
     };
 
@@ -696,11 +703,11 @@ export class SimulationService extends EventEmitter {
 
   private async saveDefaultTopology(topology: SystemSnapshot['topology']): Promise<void> {
     const record = await this.prisma.topologyLayout.findFirst({ where: { isDefault: true } });
-    const payload = {
+    const payload: Prisma.TopologyLayoutCreateInput = {
       name: 'Default NRC Layout',
-      buses: topology.buses,
-      lines: topology.lines,
-      viewport: topology.viewport,
+      buses: asJson(topology.buses),
+      lines: asJson(topology.lines),
+      viewport: asJson(topology.viewport),
       isDefault: true,
     };
 
@@ -713,14 +720,14 @@ export class SimulationService extends EventEmitter {
 
   private async saveDefaultDataSource(source: DataSourceConfiguration & DataSourceStatus): Promise<void> {
     const record = await this.prisma.dataSource.findFirst({ where: { isDefault: true } });
-    const payload = {
+    const payload: Prisma.DataSourceCreateInput = {
       name: source.name,
       mode: sourceEnumMap[source.mode],
       enabled: source.enabled,
       endpoint: source.endpoint,
       method: HttpMethod[source.method],
       pollingIntervalMs: source.pollingIntervalMs,
-      fieldMap: source.fieldMap,
+      fieldMap: asJson(source.fieldMap),
       headers: source.headers ?? undefined,
       connectionState: connectionStateMap[source.connectionState],
       lastSyncAt: source.lastSyncAt ? new Date(source.lastSyncAt) : null,
